@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Manage Equipment</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+</head>
+<body class="bg-light">
+
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="/">Equipment Portal</a>
+      <div class="d-flex">
+        <form action="/logout" method="post" class="ms-3">
+          <button class="btn btn-outline-light btn-sm">Logout</button>
+        </form>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container mt-4">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 class="fw-bold">Manage Equipment</h2>
+      <a href="/equipment/new" class="btn btn-success">+ Add New Equipment</a>
+    </div>
+
+    <table id="equipmentTable" class="table table-striped table-bordered align-middle">
+      <thead class="table-dark">
+        <tr>
+          <th>ID</th>
+          <th>Name</th>
+          <th>Category</th>
+          <th>Condition</th>
+          <th>Total Quantity</th>
+          <th>Available Quantity</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (equipment && equipment.length > 0) { %>
+          <% equipment.forEach(eq => { %>
+            <tr>
+              <td><%= eq.equipmentid || eq.id %></td>
+              <td><%= eq.name %></td>
+              <td><%= eq.category %></td>
+              <td><%= eq.condition %></td>
+              <td><%= eq.totalquantity || eq.totalQty %></td>
+              <td><%= eq.availablequantity || eq.availableQty %></td>
+              <td>
+                <div class="d-flex gap-2">
+                  <button class="btn btn-primary btn-sm edit-btn" data-id="<%= equipment.equipmentid %>">Edit</button>
+                  <form action="/equipment/<%= eq.equipmentid || eq.id %>/delete" method="post" onsubmit="return confirm('Are you sure you want to delete this equipment?');">
+                    <button type="submit" class="btn btn-sm btn-danger">Delete</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        <% } else { %>
+          <tr>
+            <td colspan="7" class="text-center text-muted">No equipment available.</td>
+          </tr>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+
+  <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+  <script>
+    $(document).ready(function() {
+      $('#equipmentTable').DataTable({
+        pageLength: 10,
+        lengthMenu: [5, 10, 25, 50],
+        order: [[0, 'asc']]
+      });
+    });
+  </script>
+
+  <!-- Scripts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.js"></script>
+
+  <script>
+    $(document).ready(function() {
+      // Initialize DataTable
+      const table = $('#equipmentTable').DataTable({
+        pageLength: 10,
+        responsive: true
+      });
+
+      // Delete equipment
+      $(document).on('click', '.delete-btn', function() {
+        const id = $(this).data('id');
+        if (!confirm('Are you sure you want to delete this equipment?')) return;
+
+        $.ajax({
+          url: `/equipment/${id}/delete`,
+          method: 'POST',
+          success: function(response) {
+            if (response.success) {
+              toastr.success('Equipment deleted successfully!');
+              // Remove from DataTable
+              table.row($('#row-' + id)).remove().draw();
+            } else {
+              toastr.error('Failed to delete equipment.');
+            }
+          },
+          error: function() {
+            toastr.error('Server error while deleting equipment!');
+          }
+        });
+      });
+    });
+  </script>
+</body>
+</html>
+
+
