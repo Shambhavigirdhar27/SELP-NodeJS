@@ -22,7 +22,9 @@
   <div class="container mt-4">
     <div class="d-flex justify-content-between align-items-center mb-3">
       <h2 class="fw-bold">Admin Dashboard - Manage Orders</h2>
-      <a href="/equipment/manage" class="btn btn-secondary">Manage Equipment</a>
+      <% if (user && user.role !== 'T') { %>
+        <a href="/equipment/manage" class="btn btn-primary">Manage Equipment</a>
+      <% } %>
     </div>
 
     <table id="ordersTable" class="table table-striped table-bordered align-middle">
@@ -39,59 +41,100 @@
         </tr>
       </thead>
       <tbody>
-        <% if (orders && orders.length > 0) { %>
-          <% orders.forEach(order => { %>
-            <tr>
-              <td><%= order.orderid || order.id %></td>
-              <td><%= order.username || order.userName %></td>
-              <td><%= order.equipmentname || order.equipmentName %></td>
-              <td><%= order.quantity %></td>
-              <td><%= new Date(order.orderdate).toLocaleDateString() %></td>
-              <td><%= new Date(order.returndate).toLocaleDateString() %></td>
-              <td>
-                <% if (order.status === 'approved') { %>
-                  <span class="badge bg-success">Approved</span>
-                <% } else if (order.status === 'rejected') { %>
-                  <span class="badge bg-danger">Rejected</span>
-                <% } else { %>
-                  <span class="badge bg-warning text-dark"><%= order.status %></span>
-                <% } %>
-              </td>
-              <td>
-                <% if (order.status === 'pending') { %>
-                  <div class="d-flex gap-2">
-                    <form action="/orders/<%= order.orderid || order.id %>/approve" method="post">
-                      <button type="submit" class="btn btn-sm btn-success">Approve</button>
-                    </form>
-                    <form action="/orders/<%= order.orderid || order.id %>/reject" method="post">
-                      <button type="submit" class="btn btn-sm btn-danger">Reject</button>
-                    </form>
-                  </div>
-                <% } else { %>
-                  <button class="btn btn-sm btn-secondary" disabled>No Actions</button>
-                <% } %>
-              </td>
-            </tr>
-          <% }) %>
-        <% } else { %>
-          <tr>
-            <td colspan="8" class="text-center text-muted">No orders found.</td>
-          </tr>
-        <% } %>
+        <!-- Orders will be loaded dynamically via JS -->
       </tbody>
     </table>
   </div>
 
+  <!-- JS (load in this order) -->
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 
+
   <script>
     $(document).ready(function() {
-      $('#ordersTable').DataTable({
-        pageLength: 10,
-        lengthMenu: [5, 10, 25, 50],
-        order: [[0, 'desc']]
+      // Ask Node proxy for just Pending-Approval rows first
+      $.get('/order/list', function(rawOrders) {
+        const tbody = $('#ordersTable tbody').empty();
+
+        const safeArray = Array.isArray(rawOrders) ? rawOrders : [];
+        if (!safeArray.length) {
+          tbody.append('<tr><td colspan="8" class="text-center text-muted">No orders found.</td></tr>');
+        } else {
+          safeArray.forEach(raw => {
+            // Normalize a variety of possible field names from Java
+            const order = {
+              orderid: raw.orderid ?? '—',
+              username: raw.userModel.username ?? '—',
+              equipmentname: raw.equipmentModel.name ?? '—',
+              quantity: raw.quantity ?? 1,
+              orderdate: raw.createts ?? null,
+              returndate: raw.return_date ?? null,
+              status: String(raw.status ?? '').toUpperCase(), // e.g., PAP / APPROVED / REJECTED
+            };
+
+            // Map common codes/labels to a consistent badge
+            const code = order.status;
+            let statusBadge;
+            if (code === 'PAP' || code === 'PENDING' || code === 'PENDING APPROVAL') {
+              statusBadge = '<span class="badge bg-warning text-dark">Pending Approval</span>';
+            } else if (code === 'AP' || code === 'APPROVED') {
+              statusBadge = '<span class="badge bg-success">Approved</span>';
+            } else if (code === 'RJ' || code === 'REJECTED') {
+              statusBadge = '<span class="badge bg-danger">Rejected</span>';
+            } else if (code === 'RET' || code === 'RETURNED') {
+              statusBadge = '<span class="badge bg-secondary">Returned</span>';
+            } else {
+              statusBadge = `<span class="badge bg-light text-dark">${raw.status ?? 'Unknown'}</span>`;
+            }
+            var actions = '';
+            const canAct = (code === 'PAP' || code === 'PENDING' || code === 'PENDING APPROVAL');
+            if (code === 'PAP') {
+              actions = `
+                <div class="d-flex gap-2">
+                  <form action="/orders/${order.orderid}/approve" method="post">
+                    <button type="submit" class="btn btn-sm btn-success">Approve</button>
+                  </form>
+                  <form action="/orders/${order.orderid}/reject" method="post">
+                    <button type="submit" class="btn btn-sm btn-danger">Reject</button>
+                  </form>
+                </div>`;
+            } else if (code === 'AP') {
+              actions = `<form action="/orders/${order.orderid}/returned" method="post">
+                    <button type="submit" class="btn btn-sm btn-success">Returned</button>
+                  </form>`;
+            } else {
+              actions = `<button class="btn btn-sm btn-secondary" disabled>No Actions</button>`;
+            }
+
+            const fmt = d => d ? new Date(d).toLocaleDateString() : '—';
+
+            tbody.append(`
+              <tr>
+                <td>${order.orderid}</td>
+                <td>${order.username}</td>
+                <td>${order.equipmentname}</td>
+                <td>${order.quantity}</td>
+                <td>${fmt(order.orderdate)}</td>
+                <td>${fmt(order.returndate)}</td>
+                <td>${statusBadge}</td>
+                <td>${actions}</td>
+              </tr>
+            `);
+          });
+        }
+
+        // Initialize DataTables after the rows are rendered
+        $('#ordersTable').DataTable({
+          pageLength: 10,
+          lengthMenu: [5, 10, 25, 50],
+          order: [[0, 'desc']]
+        });
+      }).fail(function(xhr) {
+        let message = 'Failed to load orders.';
+        if (xhr.status === 400) message = 'Bad request: Invalid status parameter.';
+        $('#ordersTable tbody').html(`<tr><td colspan="8" class="text-center text-danger">${message}</td></tr>`);
       });
     });
   </script>

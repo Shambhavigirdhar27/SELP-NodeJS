@@ -48,18 +48,10 @@ export default class ApiClient {
     }
   }
 
-  async updateEquipment(id, equipment) {
-    try {
-      const { data } = await this.client.post(
-        `/equipment/edit?equipmentid=${id}`,
-        equipment
-      );
-      return data;
-    } catch (error) {
-      console.error("Error updating equipment:", error.message);
-      throw error;
-    }
-  }
+  async updateEquipment(id, payload) {
+    const { data } = await this.client.post(`/equipment/edit/${id}`, payload);
+  return data;
+}
 
   async deleteEquipment(id) {
     try {
@@ -73,7 +65,7 @@ export default class ApiClient {
     }
   }
 
-  async getEquipment(id) {
+  async getEquipmentById(id) {
     try {
       const { data } = await this.client.get(`/equipment/${id}`);
       return data;
@@ -88,8 +80,10 @@ export default class ApiClient {
   // ==============================
   async listOrders(params = {}) {
     try {
+      // Java endpoint requires ?status=... ; honor whatever the caller passes.
       const { data } = await this.client.get("/order/list", { params });
-      return data.orders || data; // handle array or wrapped object
+      // Java returns either an array or { orders: [...] } — normalize to array
+      return Array.isArray(data) ? data : (data.orders || []);
     } catch (error) {
       console.error("Error fetching orders:", error.message);
       throw error;
@@ -106,9 +100,16 @@ export default class ApiClient {
     }
   }
 
-  async approveOrder(orderId, approved) {
+  async approveOrder(orderId, action) {
     try {
-      const status = approved ? "Approved" : "Rejected";
+        var status = '';
+        if (action === 'approve') {
+            status = 'AP';
+        } else if(action === 'reject') {
+            status = 'RJ';
+        } else {
+            status = 'RET';
+        }
       const { data } = await this.client.post("/order/change/status", {
         orderid: orderId,
         status,

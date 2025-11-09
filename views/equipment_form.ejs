@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title><%= equipment ? 'Edit Equipment' : 'Add New Equipment' %></title>
+  <title><%= equipment ? 'Add New Equipment' : 'Edit Equipment' %></title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
     body {
@@ -59,17 +59,17 @@
       <div class="col-md-8">
         <div class="card">
           <div class="card-header">
-            <h4 class="mb-0"><%= equipment ? 'Edit Equipment' : 'Add New Equipment' %></h4>
+            <h4 class="mb-0"><%= equipment.equipmentId ? 'Edit Equipment' : 'Add New Equipment' %></h4>
           </div>
           <div class="card-body">
             <form 
-              action="<%= equipment ? '/equipment/update/' + equipment.equipmentid : '/equipment/add' %>" 
+              action="<%= equipment && equipment.equipmentId ? '/equipment/edit/' + equipment.equipmentId : '/equipment/new' %>" 
               method="POST"
             >
               <div class="mb-3">
                 <label for="equipmentName" class="form-label">Name</label>
                 <input type="text" class="form-control" id="equipmentName" name="equipmentName" 
-                       value="<%= equipment ? equipment.name : '' %>" required>
+                       value="<%= equipment ? equipment.equipmentName : '' %>" required>
               </div>
 
               <div class="mb-3">
@@ -81,22 +81,23 @@
               <div class="mb-3">
                 <label for="condition" class="form-label">Condition</label>
                 <select class="form-select" id="condition" name="condition" required>
-                  <option value="Good" <%= equipment && equipment.condition === 'Good' ? 'selected' : '' %>>Good</option>
-                  <option value="Fair" <%= equipment && equipment.condition === 'Fair' ? 'selected' : '' %>>Fair</option>
-                  <option value="Poor" <%= equipment && equipment.condition === 'Poor' ? 'selected' : '' %>>Poor</option>
+                  <option value="Good" <%= equipment && equipment.condition && equipment.condition.toLowerCase() === 'good' ? 'selected' : '' %>>Good</option>
+                  <option value="Fair" <%= equipment && equipment.condition && equipment.condition.toLowerCase() === 'fair' ? 'selected' : '' %>>Fair</option>
+                  <option value="Poor" <%= equipment && equipment.condition && equipment.condition.toLowerCase() === 'poor' ? 'selected' : '' %>>Poor</option>
                 </select>
               </div>
+
 
               <div class="mb-3">
                 <label for="totalQuantity" class="form-label">Total Quantity</label>
                 <input type="number" class="form-control" id="totalQuantity" name="totalQuantity" 
-                       min="1" value="<%= equipment ? equipment.totalquantity : '' %>" required>
+                       min="1" value="<%= equipment ? equipment.totalQuantity : '' %>" required>
               </div>
 
               <div class="text-end">
                 <a href="/equipment/manage" class="btn btn-secondary me-2">Back</a>
                 <button type="submit" class="btn btn-success">
-                  <%= equipment ? 'Update Equipment' : 'Add Equipment' %>
+                  <%= equipment.equipmentId ? 'Update Equipment' : 'Add Equipment'%>
                 </button>
               </div>
             </form>

@@ -13,7 +13,6 @@
     <div class="container-fluid">
       <a class="navbar-brand fw-bold" href="/">Equipment Portal</a>
       <div class="d-flex">
-        <a href="/equipment/list" class="btn btn-outline-light btn-sm me-2">Browse Equipment</a>
         <form action="/logout" method="post">
           <button class="btn btn-outline-light btn-sm">Logout</button>
         </form>
@@ -40,30 +39,6 @@
         </tr>
       </thead>
       <tbody>
-        <% if (orders && orders.length > 0) { %>
-          <% orders.forEach(order => { %>
-            <tr>
-              <td><%= order.orderid || order.id %></td>
-              <td><%= order.equipmentname || order.equipmentName %></td>
-              <td><%= order.quantity %></td>
-              <td><%= new Date(order.orderdate).toLocaleDateString() %></td>
-              <td><%= new Date(order.returndate).toLocaleDateString() %></td>
-              <td>
-                <% if (order.status === 'approved') { %>
-                  <span class="badge bg-success">Approved</span>
-                <% } else if (order.status === 'rejected') { %>
-                  <span class="badge bg-danger">Rejected</span>
-                <% } else { %>
-                  <span class="badge bg-warning text-dark"><%= order.status %></span>
-                <% } %>
-              </td>
-            </tr>
-          <% }) %>
-        <% } else { %>
-          <tr>
-            <td colspan="6" class="text-center text-muted">No orders placed yet.</td>
-          </tr>
-        <% } %>
       </tbody>
     </table>
   </div>
@@ -74,13 +49,71 @@
   <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 
   <script>
+
     $(document).ready(function() {
-      $('#studentOrdersTable').DataTable({
-        pageLength: 10,
-        lengthMenu: [5, 10, 25, 50],
-        order: [[0, 'desc']]
+     // console.log(loggedInUserId);
+  // Ask Node proxy for just Pending-Approval rows first
+  $.get('/order/list', function(rawOrders) {
+    const tbody = $('#studentOrdersTable tbody').empty();
+
+    const safeArray = Array.isArray(rawOrders) ? rawOrders : [];
+    if (!safeArray.length) {
+      tbody.append('<tr><td colspan="8" class="text-center text-muted">No requests found.</td></tr>');
+    } else {
+      safeArray.forEach(raw => {
+        // Normalize a variety of possible field names from Java
+        const order = {
+          orderid: raw.orderid ?? '—',
+          username: raw.userModel.username ?? '—',
+          equipmentname: raw.equipmentModel.name ?? '—',
+          quantity: raw.quantity ?? 1,
+          orderdate: raw.createts ?? null,
+          returndate: raw.return_date ?? null,
+          status: String(raw.status ?? '').toUpperCase(), // e.g., PAP / APPROVED / REJECTED
+        };
+
+        // Map common codes/labels to a consistent badge
+        const code = order.status;
+        let statusBadge;
+        if (code === 'PAP' || code === 'PENDING' || code === 'PENDING APPROVAL') {
+          statusBadge = '<span class="badge bg-warning text-dark">Pending Approval</span>';
+        } else if (code === 'AP' || code === 'APPROVED') {
+          statusBadge = '<span class="badge bg-success">Approved</span>';
+        } else if (code === 'RJ' || code === 'REJECTED') {
+          statusBadge = '<span class="badge bg-danger">Rejected</span>';
+        } else if (code === 'RET' || code === 'RETURNED') {
+          statusBadge = '<span class="badge bg-secondary">Returned</span>';
+        } else {
+          statusBadge = `<span class="badge bg-light text-dark">${raw.status ?? 'Unknown'}</span>`;
+        }
+  
+        const fmt = d => d ? new Date(d).toLocaleDateString() : '—';
+
+        tbody.append(`
+          <tr>
+            <td>${order.orderid}</td>
+            <td>${order.equipmentname}</td>
+            <td>${order.quantity}</td>
+            <td>${fmt(order.orderdate)}</td>
+            <td>${fmt(order.returndate)}</td>
+            <td>${statusBadge}</td>
+          </tr>
+        `);
       });
+    }
+
+    // Initialize DataTables after the rows are rendered
+    $('#studentOrdersTable').DataTable({
+      pageLength: 10,
+      lengthMenu: [5, 10, 25, 50],
+      order: [[0, 'desc']]
     });
+  }).fail(function(xhr) {
+    let message = 'Failed to load orders.';
+    if (xhr.status === 400) message = 'Bad request: Invalid status parameter.';
+      $('#ordersTable tbody').html(`<tr><td colspan="8" class="text-center text-danger">${message}</td></tr>`);
+    });
+  });
   </script>
 
 </body>

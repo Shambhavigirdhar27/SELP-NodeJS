@@ -9,7 +9,8 @@ import ApiClient from './apiClient.js';
 import { requireAuth, requireRole } from './middleware/auth.js';
 import { validationResult } from 'express-validator';
 import { equipmentRules } from './validation/equipment.js';
-import axios from 'axios'; // ✅ ESM import for axios
+import axios from 'axios';
+import { name } from 'ejs';
 
 dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
@@ -17,7 +18,23 @@ const __dirname = path.dirname(__filename);
 
 const app = express();
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: {
+    useDefaults: false,
+    directives: {
+      defaultSrc: ["*", "data:", "blob:"],
+      scriptSrc: ["*", "'unsafe-inline'", "'unsafe-eval'", "data:", "blob:"],
+      styleSrc:  ["*", "'unsafe-inline'", "data:", "blob:"],
+      imgSrc:    ["*", "data:", "blob:"],
+      fontSrc:   ["*", "data:", "blob:"],
+      connectSrc:["*", "data:", "blob:"],
+      frameSrc:  ["*"],
+      objectSrc: ["*"],
+      baseUri:   ["*"],
+      formAction:["*"]
+    }
+  }
+}));
 app.use(morgan('dev'));
 app.use(express.urlencoded({ extended: true }));
 app.use(express.json());
@@ -129,24 +146,31 @@ app.post('/order/place', requireAuth, requireRole('S'), async (req, res) => {
 // =======================
 // ADMIN / TEACHER DASHBOARD
 // =======================
-app.get('/dashboard/admin', requireAuth, requireRole('A', 'T'), async (req, res) => {
-  try {
-    const orders = await req.api.listOrders({});
-    res.render('dashboard_admin', { orders });
-  } catch (e) {
-    res.status(500).render('dashboard_admin', { orders: [], error: e.message });
-  }
+// Render page only; the table is populated by AJAX via /order/list
+app.get('/dashboard/admin', requireAuth, requireRole('A', 'T'), (req, res) => {
+  res.render('dashboard_admin');
 });
 
 app.post('/orders/:id/:action', requireAuth, requireRole('A', 'T'), async (req, res) => {
   const { id, action } = req.params;
   try {
-    await req.api.approveOrder(id, action === 'approve');
-    const orders = await req.api.listOrders({});
-    res.render('dashboard_admin', { orders, message: 'Order updated!' });
+    await req.api.approveOrder(id, action);
+    // After update, just go back to the dashboard; client will refetch
+    res.redirect('/dashboard/admin');
   } catch (e) {
-    const orders = await req.api.listOrders({});
-    res.status(400).render('dashboard_admin', { orders, error: e.message });
+    console.error('Approve/Reject failed:', e?.response?.data || e.message);
+    res.redirect('/dashboard/admin');
+  }
+});
+
+// ---- Proxy the Java API for the admin page’s AJAX table ----
+app.get('/order/list', requireAuth, requireRole('A', 'T', 'S'), async (req, res) => {
+  try {
+    const orders = await req.api.listOrders();
+    return res.json(orders); // always an array to the client
+  } catch (e) {
+    console.error('Proxy /order/list failed:', e?.response?.data || e.message);
+    return res.status(500).json({ error: 'Failed to load orders' });
   }
 });
 
@@ -170,10 +194,10 @@ app.get('/equipment/new', requireAuth, requireRole('A'), (req, res) => {
 app.post('/equipment/new', requireAuth, requireRole('A'), async (req, res) => {
   try {
     await req.api.createEquipment({
-      equipmentName: req.body.equipmentName,
+      name: req.body.equipmentName,
       category: req.body.category,
       condition: req.body.condition,
-      totalQuantity: parseInt(req.body.totalQuantity, 10),
+      totalquantity: parseInt(req.body.totalQuantity, 10),
     });
     res.redirect('/equipment/manage');
   } catch (error) {
@@ -187,52 +211,82 @@ app.post('/equipment/new', requireAuth, requireRole('A'), async (req, res) => {
 });
 
 // ----- EDIT EXISTING EQUIPMENT -----
-app.get('/equipment/edit/:id', requireAuth, requireRole('A'), async (req, res) => {
+// --- Edit page (prefill form) ---
+app.get('/equipment/edit/:id', async (req, res) => {
+  const id = String(req.params.id);
+
   try {
-    const equipmentId = req.params.id;
-    const response = await req.api.axios.get(`${req.api.baseUrl}/equipment/get`, {
-      params: { equipmentid: equipmentId },
-    });
-    const equipment = response.data;
-    res.render('equipment_form', {
+    let raw = null;
+
+    // 1) Try GET-by-id if your ApiClient has it / backend supports it
+    if (typeof req.api.getEquipmentById === 'function') {
+      try {
+        raw = await req.api.getEquipmentById(id);
+      } catch (e) {
+        // swallow and fallback to list
+        console.warn('GET-by-id failed; falling back to list:', e?.response?.status || e?.message);
+      }
+    }
+
+    // 2) Fallback: fetch all and pick the one we need
+    if (!raw && typeof req.api.listEquipment === 'function') {
+      const list = await req.api.listEquipment();
+      raw = Array.isArray(list)
+        ? list.find(x =>
+            String(x.equipmentId ?? x.equipmentid ?? x.id) === id
+          )
+        : null;
+    }
+
+    if (!raw) {
+      return res.status(404).send('Error loading edit page.');
+    }
+
+    // 3) Normalize fields so your EJS form shows correct values
+    const equipment = {
+      equipmentId: raw.equipmentid ?? raw.equipmentid ?? raw.id,
+      equipmentName: raw.name ?? raw.name ?? '',
+      category: raw.category ?? '',
+      condition: String(raw.condition ?? '').toUpperCase(), // GOOD/FAIR/POOR
+      totalQuantity:
+        raw.totalquantity ??
+        raw.totalquantity ??
+        0,
+    };
+
+    return res.render('equipment_form', {
       mode: 'edit',
-      equipment: {
-        equipmentId: equipment.equipmentid,
-        equipmentName: equipment.name,
-        category: equipment.category,
-        condition: equipment.condition,
-        totalQuantity: equipment.totalquantity,
-      },
+      equipment,
       errors: [],
     });
-  } catch (error) {
-    console.error('Error loading equipment for edit:', error.message);
-    res.status(500).send('Error loading edit page.');
+  } catch (e) {
+    console.error('Error loading equipment for edit:', e?.response?.data || e.message);
+    return res.status(500).send('Error loading edit page.');
   }
 });
 
-app.post('/equipment/edit/:id', requireAuth, requireRole('A'), async (req, res) => {
-  try {
-    const equipmentId = req.params.id;
-    const form = new URLSearchParams();
-    form.append('equipmentid', equipmentId);
-    form.append('equipmentName', req.body.equipmentName);
-    form.append('category', req.body.category);
-    form.append('condition', req.body.condition);
-    form.append('totalQuantity', req.body.totalQuantity);
 
-    const response = await req.api.axios.post(`${req.api.baseUrl}/equipment/edit`, form);
-    console.log('Edit Equipment Response:', response.data);
+
+app.post('/equipment/edit/:id', async (req, res) => {
+  try {
+    const id = req.params.id;
+    await req.api.updateEquipment(id, {
+      name: req.body.equipmentName?.trim(),
+      category: req.body.category?.trim(),
+      condition: String(req.body.condition || ''),
+      totalquantity: Number.parseInt(req.body.totalQuantity, 10),
+    });
     res.redirect('/equipment/manage');
-  } catch (error) {
-    console.error('Error editing equipment:', error.message);
+  } catch (e) {
+    console.error('Error updating equipment:', e?.response?.data || e.message);
     res.status(500).render('equipment_form', {
       mode: 'edit',
-      equipment: req.body,
-      errors: [{ msg: 'Error editing equipment' }],
+      equipment: { ...req.body, equipmentId: req.params.id },
+      errors: [{ msg: 'Error updating equipment. Please review and try again.' }],
     });
   }
 });
+
 
 // ----- DELETE EQUIPMENT -----
 app.post('/equipment/:id/delete', requireAuth, requireRole('A'), async (req, res) => {
@@ -246,14 +300,14 @@ app.post('/equipment/:id/delete', requireAuth, requireRole('A'), async (req, res
 
     if (response.data.status === 'success') {
       console.log('✅ Equipment deleted successfully');
-      return res.json({ success: true, message: response.data.message });
+      res.redirect('/equipment/manage');
     } else {
       console.log('⚠️ Backend returned non-success:', response.data);
-      return res.status(500).json({ success: false, message: response.data.message });
+      res.redirect('/equipment/manage');
     }
   } catch (error) {
     console.error('❌ Error deleting equipment:', error.message);
-    return res.status(500).json({ success: false, message: 'Error deleting equipment' });
+    res.redirect('/equipment/manage');
   }
 });
 
