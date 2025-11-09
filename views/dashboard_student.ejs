@@ -5,116 +5,115 @@
   <title>Student Dashboard</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css" rel="stylesheet">
-</head>
-<body class="bg-light">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
 
-  <!-- Navbar -->
-  <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
-    <div class="container-fluid">
-      <a class="navbar-brand fw-bold" href="/">Equipment Portal</a>
-      <div class="d-flex">
-        <form action="/logout" method="post">
-          <button class="btn btn-outline-light btn-sm">Logout</button>
-        </form>
-      </div>
+  <style>
+    body { background-color: #f8f9fa; }
+    .navbar { background-color: #20c997; }
+    .navbar-brand { font-weight: 600; color: white !important; }
+    .card {
+      border: none;
+      border-radius: 12px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.08);
+      background-color: white;
+    }
+    .table thead { background-color: #20c997; color: white; text-align: center; }
+    .table tbody td, .table tbody th { text-align: center; vertical-align: middle; }
+    .table-hover tbody tr:hover { background-color: rgba(32,201,151,0.08); }
+  </style>
+</head>
+<body>
+
+  <nav class="navbar navbar-expand-lg navbar-dark px-4">
+    <a class="navbar-brand" href="/"><i class="bi bi-mortarboard me-2"></i>Equipment Portal</a>
+    <div class="ms-auto">
+      <form action="/logout" method="post">
+        <button class="btn btn-light btn-sm"><i class="bi bi-box-arrow-right me-1"></i>Logout</button>
+      </form>
     </div>
   </nav>
 
-  <!-- Page Content -->
-  <div class="container mt-4">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <h2 class="fw-bold">My Orders</h2>
-      <a href="/equipment/list" class="btn btn-primary">Place New Order</a>
-    </div>
+  <div class="container mt-5">
+    <div class="card p-4">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h3 class="fw-bold"><i class="bi bi-journal-check me-2"></i>My Orders</h3>
+        <a href="/equipment/list" class="btn btn-teal text-white">
+          <i class="bi bi-plus-circle me-1"></i>Place New Order
+        </a>
+      </div>
 
-    <table id="studentOrdersTable" class="table table-striped table-bordered align-middle">
-      <thead class="table-dark">
-        <tr>
-          <th>Order ID</th>
-          <th>Equipment</th>
-          <th>Quantity</th>
-          <th>Order Date</th>
-          <th>Return Date</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-      <tbody>
-      </tbody>
-    </table>
+      <table id="studentOrdersTable" class="table table-hover align-middle text-center">
+        <thead>
+          <tr>
+            <th style="text-align: center;">Order ID</th>
+            <th style="text-align: center;">Equipment</th>
+            <th style="text-align: center;">Quantity</th>
+            <th style="text-align: center;">Order Date</th>
+            <th style="text-align: center;">Return Date</th>
+            <th style="text-align: center;">Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
   </div>
 
-  <!-- Scripts -->
   <script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
   <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
 
   <script>
-
     $(document).ready(function() {
-     // console.log(loggedInUserId);
-  // Ask Node proxy for just Pending-Approval rows first
-  $.get('/order/list', function(rawOrders) {
-    const tbody = $('#studentOrdersTable tbody').empty();
+      $.get('/order/list', function(rawOrders) {
+        const tbody = $('#studentOrdersTable tbody').empty();
+        const safeArray = Array.isArray(rawOrders) ? rawOrders : [];
 
-    const safeArray = Array.isArray(rawOrders) ? rawOrders : [];
-    if (!safeArray.length) {
-      tbody.append('<tr><td colspan="8" class="text-center text-muted">No requests found.</td></tr>');
-    } else {
-      safeArray.forEach(raw => {
-        // Normalize a variety of possible field names from Java
-        const order = {
-          orderid: raw.orderid ?? '—',
-          username: raw.userModel.username ?? '—',
-          equipmentname: raw.equipmentModel.name ?? '—',
-          quantity: raw.quantity ?? 1,
-          orderdate: raw.createts ?? null,
-          returndate: raw.return_date ?? null,
-          status: String(raw.status ?? '').toUpperCase(), // e.g., PAP / APPROVED / REJECTED
-        };
-
-        // Map common codes/labels to a consistent badge
-        const code = order.status;
-        let statusBadge;
-        if (code === 'PAP' || code === 'PENDING' || code === 'PENDING APPROVAL') {
-          statusBadge = '<span class="badge bg-warning text-dark">Pending Approval</span>';
-        } else if (code === 'AP' || code === 'APPROVED') {
-          statusBadge = '<span class="badge bg-success">Approved</span>';
-        } else if (code === 'RJ' || code === 'REJECTED') {
-          statusBadge = '<span class="badge bg-danger">Rejected</span>';
-        } else if (code === 'RET' || code === 'RETURNED') {
-          statusBadge = '<span class="badge bg-secondary">Returned</span>';
+        if (!safeArray.length) {
+          tbody.append('<tr><td colspan="6" class="text-center text-muted">No requests found.</td></tr>');
         } else {
-          statusBadge = `<span class="badge bg-light text-dark">${raw.status ?? 'Unknown'}</span>`;
+          safeArray.forEach(raw => {
+            const order = {
+              orderid: raw.orderid ?? '—',
+              equipmentname: raw.equipmentModel.name ?? '—',
+              quantity: raw.quantity ?? 1,
+              orderdate: raw.createts ?? null,
+              returndate: raw.return_date ?? null,
+              status: String(raw.status ?? '').toUpperCase(),
+            };
+
+            const code = order.status;
+            let statusBadge;
+            if (['PAP','PENDING','PENDING APPROVAL'].includes(code)) statusBadge = '<span class="badge bg-warning text-dark">Pending</span>';
+            else if (['AP','APPROVED'].includes(code)) statusBadge = '<span class="badge bg-success">Approved</span>';
+            else if (['RJ','REJECTED'].includes(code)) statusBadge = '<span class="badge bg-danger">Rejected</span>';
+            else if (['RET','RETURNED'].includes(code)) statusBadge = '<span class="badge bg-secondary">Returned</span>';
+            else statusBadge = `<span class="badge bg-light text-dark">${code}</span>`;
+
+            const fmt = d => d ? new Date(d).toLocaleDateString() : '—';
+            tbody.append(`
+              <tr>
+                <td>${order.orderid}</td>
+                <td>${order.equipmentname}</td>
+                <td>${order.quantity}</td>
+                <td>${fmt(order.orderdate)}</td>
+                <td>${fmt(order.returndate)}</td>
+                <td>${statusBadge}</td>
+              </tr>
+            `);
+          });
         }
-  
-        const fmt = d => d ? new Date(d).toLocaleDateString() : '—';
 
-        tbody.append(`
-          <tr>
-            <td>${order.orderid}</td>
-            <td>${order.equipmentname}</td>
-            <td>${order.quantity}</td>
-            <td>${fmt(order.orderdate)}</td>
-            <td>${fmt(order.returndate)}</td>
-            <td>${statusBadge}</td>
-          </tr>
-        `);
+        $('#studentOrdersTable').DataTable({ pageLength: 10, order: [[0, 'desc']] });
+      }).fail(() => {
+        $('#studentOrdersTable tbody').html(`<tr><td colspan="6" class="text-danger text-center">Failed to load orders.</td></tr>`);
       });
-    }
-
-    // Initialize DataTables after the rows are rendered
-    $('#studentOrdersTable').DataTable({
-      pageLength: 10,
-      lengthMenu: [5, 10, 25, 50],
-      order: [[0, 'desc']]
     });
-  }).fail(function(xhr) {
-    let message = 'Failed to load orders.';
-    if (xhr.status === 400) message = 'Bad request: Invalid status parameter.';
-      $('#ordersTable tbody').html(`<tr><td colspan="8" class="text-center text-danger">${message}</td></tr>`);
-    });
-  });
   </script>
 
+  <script>
+    const tealBtn = document.createElement('style');
+    tealBtn.textContent = `.btn-teal{background-color:#20c997;border:none}.btn-teal:hover{background-color:#1aa179}`;
+    document.head.appendChild(tealBtn);
+  </script>
 </body>
 </html>

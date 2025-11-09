@@ -2,43 +2,87 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <title>Login | Equipment Management</title>
+  <title>Login | School Equipment Lending Portal</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+
   <style>
     body {
-      background: #f8f9fa;
+      margin: 0;
       height: 100vh;
       display: flex;
       align-items: center;
       justify-content: center;
       font-family: 'Inter', sans-serif;
+      background: linear-gradient(180deg, #e8faf5 0%, #d9f7f1 35%, #ffffff 100%);
+      position: relative;
+      overflow: hidden;
     }
+
+    /* Decorative teal wave background */
+    body::before {
+      content: "";
+      position: absolute;
+      top: -100px;
+      left: 0;
+      width: 100%;
+      height: 120%;
+      background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 320'><path fill='%2320c997' fill-opacity='0.3' d='M0,64L80,101.3C160,139,320,213,480,218.7C640,224,800,160,960,117.3C1120,75,1280,53,1360,42.7L1440,32L1440,320L1360,320C1280,320,1120,320,960,320C800,320,640,320,480,320C320,320,160,320,80,320L0,320Z'></path></svg>");
+      background-repeat: no-repeat;
+      background-size: cover;
+      z-index: 0;
+      opacity: 0.7;
+    }
+
     .card {
-      border-radius: 16px;
-      box-shadow: 0 6px 20px rgba(0,0,0,0.08);
+      border-radius: 18px;
+      box-shadow: 0 6px 25px rgba(0,0,0,0.1);
       border: none;
+      width: 100%;
+      max-width: 400px;
+      background-color: #ffffff;
+      z-index: 2;
+      position: relative;
     }
+
     .card-header {
-      background: linear-gradient(135deg, #007bff, #0056b3);
+      background: #20c997;
       color: white;
-      border-radius: 16px 16px 0 0 !important;
+      border-radius: 18px 18px 0 0 !important;
       text-align: center;
       padding: 1.5rem 1rem;
     }
+
+    .tagline {
+      font-size: 0.9rem;
+      font-weight: 400;
+      color: #eafbf6;
+      margin-top: 0.4rem;
+    }
+
     .form-control {
       border-radius: 12px;
       padding: 0.75rem;
     }
+
     .btn-primary {
       border-radius: 12px;
       width: 100%;
       font-weight: 600;
       padding: 0.75rem;
+      background-color: #20c997;
+      border: none;
     }
+
+    .btn-primary:hover {
+      background-color: #1aa179;
+    }
+
     .text-muted a {
       text-decoration: none;
+      color: #20c997;
     }
+
     .text-muted a:hover {
       text-decoration: underline;
     }
@@ -46,49 +90,30 @@
 </head>
 <body>
 
-  <div class="container">
-    <div class="row justify-content-center">
-      <div class="col-md-5 col-lg-4">
-        <div class="card">
-          <div class="card-header">
-            <h3 class="mb-0"><i class="fa fa-lock me-2"></i>Login</h3>
-            <p class="mb-0 fs-6 fw-light">Access your equipment dashboard</p>
-          </div>
-          <div class="card-body p-4">
-            <form action="/login" method="POST">
-              <div class="mb-3">
-                <label for="email" class="form-label">Email</label>
-                <input 
-                  type="text" 
-                  class="form-control" 
-                  id="email" 
-                  name="email" 
-                  placeholder="Enter your email" 
-                  required
-                >
-              </div>
-              <div class="mb-3">
-                <label for="password" class="form-label">Password</label>
-                <input 
-                  type="password" 
-                  class="form-control" 
-                  id="password" 
-                  name="password" 
-                  placeholder="Enter your password" 
-                  required
-                >
-              </div>
-              <button type="submit" class="btn btn-primary mt-3">Login</button>
-            </form>
-          </div>
-          <div class="card-footer text-center text-muted">
-            <small>Don’t have an account? <a href="/register">Register here</a></small>
-          </div>
+  <div class="card">
+    <div class="card-header">
+      <h3 class="mb-0"><i class="bi bi-box-arrow-in-right me-2"></i>Login</h3>
+      <p class="tagline">School Equipment Lending Portal<br><small>Borrow. Learn. Return.</small></p>
+    </div>
+
+    <div class="card-body p-4">
+      <form action="/login" method="POST">
+        <div class="mb-3">
+          <label for="email" class="form-label">Email</label>
+          <input type="text" class="form-control" id="email" name="email" placeholder="Enter your email" required>
         </div>
-      </div>
+        <div class="mb-3">
+          <label for="password" class="form-label">Password</label>
+          <input type="password" class="form-control" id="password" name="password" placeholder="Enter your password" required>
+        </div>
+        <button type="submit" class="btn btn-primary mt-3">Login</button>
+      </form>
+    </div>
+
+    <div class="card-footer text-center text-muted bg-transparent border-0">
+      <small>Don’t have an account? <a href="/register">Register here</a></small>
     </div>
   </div>
 
-  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
